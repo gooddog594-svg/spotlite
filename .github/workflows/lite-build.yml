@@ -20,7 +20,10 @@ jobs:
           $errors=$null; $tokens=$null
           [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'lite/Spotlite.ps1'), [ref]$tokens, [ref]$errors)
           if ($errors.Count -gt 0) { $errors | Out-String | Write-Error; exit 1 }
-          Compress-Archive -Path lite/Spotlite.ps1,lite/spotlite-lite.js,README.md -DestinationPath Spotlite-Lite-Windows.zip
+          $errors=$null; $tokens=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'lite/Measure-Spotlite.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | Out-String | Write-Error; exit 1 }
+          Compress-Archive -Path lite/Spotlite.ps1,lite/spotlite-lite.js,lite/Measure-Spotlite.ps1,README.md -DestinationPath Spotlite-Lite-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Spotlite-Lite-Windows
@@ -42,8 +45,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TARGET: ${{ github.sha }}
         run: |
-          if gh release view v0.12.0 >/dev/null 2>&1; then
+          if gh release view v0.12.1 >/dev/null 2>&1; then
             echo "Release already exists; leaving it unchanged."
           else
-            gh release create v0.12.0 Spotlite-Lite-Windows.zip --target "$TARGET" --prerelease --title "Spotlite v0.12.0 - Original Spotify profile" --notes "Visual-only Spicetify profile for Windows. Uses existing Spotify and Spicetify installations; Marketplace is optional. Automated syntax and injection checks only. Live playback and resource savings are unverified."
+            gh release create v0.12.1 Spotlite-Lite-Windows.zip --target "$TARGET" --prerelease --title "Spotlite v0.12.1 - Original Spotify profile and benchmark" --notes "Visual-only Spicetify profile for Windows. Uses existing Spotify and Spicetify installations; Marketplace is optional. Includes a local CPU and memory benchmark. Automated syntax and injection checks only. Live playback and resource savings are unverified."
           fi
