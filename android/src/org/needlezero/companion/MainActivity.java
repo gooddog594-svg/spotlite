@@ -13,6 +13,8 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.provider.Settings;
 import android.view.View;
+import android.view.KeyEvent;
+import android.os.SystemClock;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -34,6 +36,8 @@ public final class MainActivity extends Activity {
     private String lastTrack = "";
     private long lastPosition = -1;
     private boolean lastPlaying;
+    private long lastUpdate = -1;
+    private MediaController lastController;
     private MediaSessionManager manager;
     private ComponentName access;
     private int dp(int n) { return (int) (n * getResources().getDisplayMetrics().density + .5f); }
@@ -61,7 +65,7 @@ public final class MainActivity extends Activity {
             }
             return insets;
         });
-        heading=text(body,"NEEDLE ZERO / SPOTIFY FREE",19,Color.rgb(30,215,96));
+        heading=text(body,"SPOTLITE / SPOTIFY FREE",19,Color.rgb(30,215,96));
         status=text(body,"Open Spotify to begin",17,Color.WHITE);
         title=text(body,"No track information",21,Color.WHITE);
         position=text(body,"Position unavailable",15,Color.LTGRAY);
@@ -79,7 +83,7 @@ public final class MainActivity extends Activity {
             try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
             catch(RuntimeException e) { status.setText("Notification access settings unavailable."); }
         });
-        text(body,"Optional notification access permits Android to expose active media sessions. Needle Zero filters for Spotify and does not read, store or transmit notification contents. You can revoke access in Settings. No network permission is requested. Spotify handles audio, adverts and account restrictions.",14,Color.LTGRAY);
+        text(body,"Optional notification access permits Android to expose active media sessions. Spotlite filters for Spotify and does not read, store or transmit notification contents. You can revoke access in Settings. No network permission is requested. Spotify handles audio, adverts and account restrictions.",14,Color.LTGRAY);
         optionalTip=text(body,"Tip: use Plugins to customise the interface.",14,Color.LTGRAY);
         plugins=new PluginStore(this,this::applyTheme);
         button(body,"Plugins",v->plugins.show());
@@ -102,22 +106,37 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() { handler.removeCallbacks(tick); super.onPause(); }
     private MediaController find() {
         if(manager==null) return null;
-        MediaController match=null;
+        MediaController match=null, playing=null;
+        int count=0, activeCount=0;
         for(MediaController c:manager.getActiveSessions(access)) {
-            if(SPOTIFY.equals(c.getPackageName())) {
-                if(match!=null) return null;
-                match=c;
+            if(!SPOTIFY.equals(c.getPackageName())) continue;
+            match=c; count++;
+            PlaybackState s=c.getPlaybackState();
+            if(s!=null && (s.getState()==PlaybackState.STATE_PLAYING ||
+                          s.getState()==PlaybackState.STATE_BUFFERING)) {
+                playing=c; activeCount++;
             }
         }
-        return match;
+        // Select only an unambiguous Spotify session.
+        return count==1?match:activeCount==1?playing:null;
     }
     private void disable(String message) {
         status.setText(message); title.setText("No track information"); position.setText("Position unavailable");
         proof.setText("Playback has not been verified.");
         previous.setEnabled(false); play.setEnabled(false); pause.setEnabled(false); next.setEnabled(false);
-        lastTrack=""; lastPosition=-1; lastPlaying=false;
+        lastTrack=""; lastPosition=-1; lastPlaying=false; lastUpdate=-1; lastController=null;
     }
     private static boolean supports(long flags,long action) { return (flags & action) != 0; }
+    private static boolean canPlay(PlaybackState p) {
+        return p.getState()!=PlaybackState.STATE_PLAYING &&
+            (supports(p.getActions(),PlaybackState.ACTION_PLAY) ||
+             supports(p.getActions(),PlaybackState.ACTION_PLAY_PAUSE));
+    }
+    private static boolean canPause(PlaybackState p) {
+        return p.getState()==PlaybackState.STATE_PLAYING &&
+            (supports(p.getActions(),PlaybackState.ACTION_PAUSE) ||
+             supports(p.getActions(),PlaybackState.ACTION_PLAY_PAUSE));
+    }
     private static String safe(String s) { return s==null?"":s; }
     private static String clock(long ms) {
         long s=Math.max(0,ms)/1000;
@@ -125,7 +144,11 @@ public final class MainActivity extends Activity {
     }
     private void refresh() {
         try {
-            MediaController c=find(); if(c==null) { disable("Open Spotify and start a track."); return; }
+            if(android.os.Build.VERSION.SDK_INT>=27 && manager!=null &&
+                !manager.isNotificationListenerAccessGranted(access)) {
+                disable("Media access is off. Open Manage media access to review permission."); return;
+            }
+            MediaController c=find(); if(c==null) { disable("No unique Spotify session. Open Spotify, start music, then return here."); return; }
             PlaybackState p=c.getPlaybackState(); if(p==null) { disable("Spotify has not exposed playback state."); return; }
             MediaMetadata m=c.getMetadata();
             String song=m==null?"":safe(m.getString(MediaMetadata.METADATA_KEY_TITLE));
@@ -137,16 +160,29 @@ public final class MainActivity extends Activity {
             status.setText("Spotify reports: "+state);
             title.setText(song.isEmpty()?"No track information":song+(artist.isEmpty()?"":"\n"+artist));
             long pos=p.getPosition();
-            position.setText(pos<0?"Position unavailable":"Reported position: "+clock(pos));
-            boolean advancing=playing&&lastPlaying&&!song.isEmpty()&&key.equals(lastTrack)&&lastPosition>=0&&pos>lastPosition;
+            long update=p.getLastPositionUpdateTime();
+            long duration=m==null?0:m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+            long shown=pos;
+            if(pos>=0 && playing && update>0 && update<=SystemClock.elapsedRealtime() &&
+                !Float.isNaN(p.getPlaybackSpeed()) && !Float.isInfinite(p.getPlaybackSpeed()) && p.getPlaybackSpeed()>0) {
+                double estimated=pos+(SystemClock.elapsedRealtime()-update)*(double)p.getPlaybackSpeed();
+                shown=(long)Math.min(estimated,duration>0?duration:Long.MAX_VALUE);
+            }
+            position.setText(pos<0?"Position unavailable":(shown!=pos?"Estimated position: ":"Reported position: ")+clock(shown)+(duration>0?" / "+clock(duration):""));
+            boolean sameSession=lastController!=null&&lastController.getSessionToken().equals(c.getSessionToken());
+            boolean advancing=sameSession&&playing&&lastPlaying&&!song.isEmpty()&&key.equals(lastTrack)&&lastPosition>=0&&pos>lastPosition&&update>lastUpdate;
             proof.setText(advancing?"Spotify reports Playing and its media position advanced. Audio not measured.":"Waiting for an advancing reported position; audio not measured.");
-            lastTrack=key; lastPosition=pos; lastPlaying=playing;
+            lastTrack=key; lastPosition=pos; lastPlaying=playing; lastUpdate=update; lastController=c;
             long a=p.getActions(); previous.setEnabled(supports(a,PlaybackState.ACTION_SKIP_TO_PREVIOUS));
             next.setEnabled(supports(a,PlaybackState.ACTION_SKIP_TO_NEXT));
-            play.setEnabled(supports(a,PlaybackState.ACTION_PLAY));
-            pause.setEnabled(supports(a,PlaybackState.ACTION_PAUSE));
+            play.setEnabled(canPlay(p));
+            pause.setEnabled(canPause(p));
         } catch(SecurityException e) { disable("Media access is not enabled. Use Manage media access if you want to grant it."); }
           catch(RuntimeException e) { disable("Spotify session unavailable. Retrying..."); }
+    }
+    private void toggle(MediaController c) {
+        c.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        c.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
     }
     private void send(long action) {
         try {
@@ -154,8 +190,11 @@ public final class MainActivity extends Activity {
             PlaybackState p=c.getPlaybackState(); if(p==null) { refresh(); return; }
             long a=p.getActions();
             MediaController.TransportControls t=c.getTransportControls();
-            if(action==PlaybackState.ACTION_PLAY && supports(a,action)) t.play();
-            else if(action==PlaybackState.ACTION_PAUSE && supports(a,action)) t.pause();
+            if(action==PlaybackState.ACTION_PLAY && canPlay(p)) {
+                if(supports(a,action)) t.play(); else toggle(c);
+            } else if(action==PlaybackState.ACTION_PAUSE && canPause(p)) {
+                if(supports(a,action)) t.pause(); else toggle(c);
+            }
             else if(action==PlaybackState.ACTION_SKIP_TO_PREVIOUS&&supports(a,action)) t.skipToPrevious();
             else if(action==PlaybackState.ACTION_SKIP_TO_NEXT&&supports(a,action)) t.skipToNext();
             refresh();
