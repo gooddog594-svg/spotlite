@@ -145,7 +145,7 @@ public final class MainActivity extends Activity {
     private void refresh() {
         try {
             if(android.os.Build.VERSION.SDK_INT>=27 && manager!=null &&
-                !manager.isNotificationListenerAccessGranted(access)) {
+                !((android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE)).isNotificationListenerAccessGranted(access)) {
                 disable("Media access is off. Open Manage media access to review permission."); return;
             }
             MediaController c=find(); if(c==null) { disable("No unique Spotify session. Open Spotify, start music, then return here."); return; }
