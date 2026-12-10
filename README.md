@@ -20,6 +20,8 @@ No background Spotlite process, extra browser engine or replacement Spotify exec
 4. In PowerShell opened in that folder, run `./Spotlite.ps1 -Action Install`, if your system permits scripts. Do not disable security protections.
 5. Open your usual Spotify shortcut.
 
+Use `./Spotlite.ps1 -Action Status` to check the local extension registration and file integrity. After a Spotify update, quit Spotify and use `./Spotlite.ps1 -Action Repair` to request Spicetify's documented `backup apply` procedure. Ordinary installation uses `apply` against an existing Spicetify backup. Failed installation attempts undo newly added registration and files where possible, but do not guarantee rollback of Spotify's patched application files.
+
 To remove just Spotlite, quit Spotify and run `./Spotlite.ps1 -Action Remove`. This removes only the Spotlite extension registration and its matching file. If Spicetify reports an error, consult its official documentation rather than forcing a patch.
 
 The new profile is experimental. Automated checks cover the extension's injection behavior and script syntax, not live Spotify playback or RAM/CPU usage. Spicetify extensions run in the Spotify interface; third-party extensions are not sandboxed by Spotlite. Only use extensions you trust.
