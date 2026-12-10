@@ -1,25 +1,29 @@
-# Spotlite v0.11.0 — preview
+# Spotlite — Windows Spotify Lite profile
 
-Spotlite (formerly Needle Zero) is an unofficial, lightweight Spotify companion with an appearance-only plugin store. It requires the official Spotify app to handle account login, playback, adverts and subscription limits. Spotlite itself needs no Spotify developer account, client ID or API key. It is not a standalone streaming client.
+Spotlite now uses the **original Spotify desktop client** and your existing Spicetify installation. It does not run a second music player or require a Spotify developer ID or Premium account.
 
-## Windows 10 (1809+) / 11, x64
+## Current preview
 
-[Download the Windows installer](https://github.com/gooddog594-svg/spotlite/releases/download/v0.11.0/Spotlite-Setup-x64.exe) or visit the [preview release](https://github.com/gooddog594-svg/spotlite/releases/tag/v0.11.0).
+The `lite/` directory contains a reversible visual optimisation profile:
+- Reduced button and link transitions.
+- Hides specific optional podcast/audiobook navigation links where present.
+- Keeps playback, login, search, library, adverts, updates and other Spicetify extensions intact by design.
+- Uses Spicetify's existing Marketplace, if installed, as the plugin manager.
 
-Install the official Spotify app, sign in, start a track, then launch Spotlite. The per-user installer adds a Start menu shortcut and an uninstall entry. The installer and app are unsigned. Windows compilation and automated tests passed on GitHub Actions; actual installation, UI runtime and audible playback are not verified. Do not disable security protections to run them.
+No background Spotlite process, extra browser engine or replacement Spotify executable is installed. The profile changes presentation only; it does not remove Spotify's underlying modules or establish measurable memory savings.
 
-To build from source with Python 3 and Go 1.23+, run `python installer/build.py`.
+## Setup (Windows)
 
-## Android
+1. Install the official desktop Spotify and follow the [official Spicetify setup guide](https://spicetify.app/docs/getting-started). Marketplace is optional.
+2. Quit Spotify completely.
+3. Download and extract the Spotlite Lite profile from [Releases](https://github.com/gooddog594-svg/spotlite/releases), or use the files in `lite/`.
+4. In PowerShell opened in that folder, run `./Spotlite.ps1 -Action Install`, if your system permits scripts. Do not disable security protections.
+5. Open your usual Spotify shortcut.
 
-Android companion source, theme catalogue and APK build script are included. See [Actions](https://github.com/gooddog594-svg/spotlite/actions) for the latest build status. A debug APK is a development preview, not a production-signed release. Optional Android notification access exposes media sessions to the companion; the app does not store or transmit notification contents. No device-level or audible playback test has been completed.
+To remove just Spotlite, quit Spotify and run `./Spotlite.ps1 -Action Remove`. This removes only the Spotlite extension registration and its matching file. If Spicetify reports an error, consult its official documentation rather than forcing a patch.
 
-## Plugins
+The new profile is experimental. Automated checks cover the extension's injection behavior and script syntax, not live Spotify playback or RAM/CPU usage. Spicetify extensions run in the Spotify interface; third-party extensions are not sandboxed by Spotlite. Only use extensions you trust.
 
-Appearance-only themes with version-bound approval. The shared catalogue lives in `catalog/`; run `python3 generate_catalog.py` to regenerate the Windows and Android catalogue files. There is no arbitrary JavaScript execution, audio ad blocking or credential access. Plugin settings are local, not synced between devices.
+## Legacy versions
 
-## Repository status
-
-Windows and Android source, installer source, shared themes and automated build workflows are included. The original Linux source and historical test files from the full project archive have not yet been transferred into this repository.
-
-Spotlite is not affiliated with Spotify.
+The older Windows controller and Android source/releases are retained for reference. New development targets Windows only. Spotlite is unofficial and not affiliated with Spotify.
