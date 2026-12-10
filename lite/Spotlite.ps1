@@ -13,7 +13,8 @@ if (!$command) { throw 'Spicetify is not installed or not on PATH. Complete its 
 $cli=$command.Source
 function Invoke-Spice {
     & $cli @args
-    if ($LASTEXITCODE -ne 0) { throw "Spicetify failed ($LASTEXITCODE). Review its output." }
+    $exitCode=$global:LASTEXITCODE
+    if ($null -eq $exitCode -or $exitCode -ne 0) { throw "Spicetify failed ($exitCode). Review its output." }
 }
 $cfg=& $cli -c
 if ($LASTEXITCODE -ne 0) { throw 'Cannot locate Spicetify configuration.' }
@@ -61,6 +62,7 @@ if ($Action -eq 'Install' -or $Action -eq 'Repair') {
         if (!$registered) {
             $addedRegistration=$true
             Invoke-Spice config extensions $name
+            if (!(Test-Registered)) { throw "Spicetify did not register the extension." }
         }
         if ($Action -eq 'Repair') { Invoke-Spice backup apply --no-restart }
         else { Invoke-Spice apply --no-restart }
@@ -83,6 +85,7 @@ if ($Action -eq 'Install' -or $Action -eq 'Repair') {
     if (!$registered -and !$exists) { Write-Host 'Spotlite is already removed.'; return }
     if ($registered) {
         Invoke-Spice config extensions "$name-"
+        if (Test-Registered) { throw "Spicetify did not remove the registration." }
         try { Invoke-Spice apply --no-restart }
         catch {
             $failure=$_
