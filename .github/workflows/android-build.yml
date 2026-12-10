@@ -20,6 +20,7 @@ jobs:
           mkdir -p /tmp/spotlite-catalog-test
           javac -d /tmp/spotlite-catalog-test android/src/org/needlezero/companion/ThemeCatalog.java android/ThemeCatalogTest.java
           java -cp /tmp/spotlite-catalog-test org.needlezero.companion.ThemeCatalogTest
+      - uses: android-actions/setup-android@v4
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: sh android/build.sh
       - uses: actions/upload-artifact@v4
