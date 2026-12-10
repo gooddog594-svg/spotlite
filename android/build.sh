@@ -12,7 +12,7 @@ done
 mkdir -p build/classes build/dex
 rm -rf build/classes build/dex; mkdir -p build/classes build/dex
 "$TOOLS/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml -o build/base.apk
-javac -source 8 -target 8 -bootclasspath "$PLATFORM" -d build/classes $(find src -name '*.java')
+javac --release 8 -classpath "$PLATFORM" -d build/classes $(find src -name '*.java')
 jar cf build/classes.jar -C build/classes .
 "$TOOLS/d8" --lib "$PLATFORM" --min-api 23 --output build/dex build/classes.jar
 python3 - <<'PY'
