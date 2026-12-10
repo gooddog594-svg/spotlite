@@ -1,0 +1,36 @@
+name: Spotlite Windows build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows/**', 'installer/**', '.github/workflows/windows-build.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - run: go test ./...
+      - shell: powershell
+        run: |
+          foreach ($file in @('player.ps1','plugins.ps1','catalog.ps1','../installer/install.ps1','../installer/uninstall.ps1')) {
+            $errors = $null; $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) { $errors | Out-String | Write-Error; exit 1 }
+          }
+      - run: python ../installer/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spotlite-Windows-x64
+          path: |
+            dist/Spotlite.exe
+            dist/Spotlite-Setup-x64.exe
+          if-no-files-found: error
