@@ -1,0 +1,29 @@
+name: Spotlite Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', 'catalog/**', 'generate_catalog.py', '.github/workflows/android-build.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python3 generate_catalog.py --check
+      - run: |
+          mkdir -p /tmp/spotlite-catalog-test
+          javac -d /tmp/spotlite-catalog-test android/src/org/needlezero/companion/ThemeCatalog.java android/ThemeCatalogTest.java
+          java -cp /tmp/spotlite-catalog-test org.needlezero.companion.ThemeCatalogTest
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sh android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spotlite-Android-debug
+          path: android/build/Needle-Zero-Android-debug.apk
+          if-no-files-found: error
