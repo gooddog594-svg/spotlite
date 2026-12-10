@@ -24,6 +24,25 @@ To remove just Spotlite, quit Spotify and run `./Spotlite.ps1 -Action Remove`. T
 
 The new profile is experimental. Automated checks cover the extension's injection behavior and script syntax, not live Spotify playback or RAM/CPU usage. Spicetify extensions run in the Spotify interface; third-party extensions are not sandboxed by Spotlite. Only use extensions you trust.
 
+
+## Measure the difference
+
+The packaged `Measure-Spotlite.ps1` script samples Spotify processes for 20 seconds by default. It reports working-set totals, private commit, process counts, and CPU use normalized to all logical processors. It does not send telemetry.
+
+With the Spotlite profile removed, run:
+
+```powershell
+./Measure-Spotlite.ps1 -Profile Baseline -Scenario Idle -OutputPath baseline.json
+```
+
+With the profile enabled, repeat under the same conditions:
+
+```powershell
+./Measure-Spotlite.ps1 -Profile Lite -Scenario Idle -OutputPath lite.json
+```
+
+For playback, use `-Scenario Playback` in both commands while playing music. Keep the Spotify version, window size, playback quality, plugins, and background activity comparable. Working-set totals may double-count shared pages; private commit is not physical RAM. CPU intervals with process churn are omitted. No savings or audible playback are guaranteed.
+
 ## Legacy versions
 
 The older Windows controller and Android source/releases are retained for reference. New development targets Windows only. Spotlite is unofficial and not affiliated with Spotify.
