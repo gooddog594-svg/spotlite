@@ -30,11 +30,11 @@ if "%~1"=="config" (
  exit /b 2
 )
 if "%~1"=="apply" (
- if "%SPOTLITE_TEST_FAIL%"=="1" exit /b 9
+ if exist "%SPOTLITE_TEST_CONFIG%.fail" exit /b 9
  exit /b 0
 )
 if "%~1"=="backup" (
- if "%SPOTLITE_TEST_FAIL%"=="1" exit /b 9
+ if exist "%SPOTLITE_TEST_CONFIG%.fail" exit /b 9
  exit /b 0
 )
 exit /b 2
@@ -55,7 +55,9 @@ exit /b 2
     & $setup -Action Remove
     $s=& $setup -Action Status
     Check (!$s.ExtensionRegistered -and !$s.ExtensionFilePresent) 'Removal failed'
-    $env:SPOTLITE_TEST_FAIL='1'
+    New-Item -ItemType File -Path ($env:SPOTLITE_TEST_CONFIG+'.fail') | Out-Null
+    & $resolved apply --no-restart
+    Check ($global:LASTEXITCODE -eq 9) 'Mock apply must exit with code 9'
     $failed=$false
     try { & $setup -Action Install } catch { $failed=$true }
     Check $failed 'Expected apply failure'
