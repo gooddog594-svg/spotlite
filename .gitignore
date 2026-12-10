@@ -1,0 +1,9 @@
+/dist/
+/installer/payload.exe.gz
+/__pycache__/
+*.pyc
+/android/build/
+/needle-zero
+/needle-free
+/needle-remote
+/windows/*.exe
