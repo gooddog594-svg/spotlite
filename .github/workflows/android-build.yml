@@ -23,6 +23,12 @@ jobs:
       - uses: android-actions/setup-android@v4
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: sh android/build.sh
+      - name: Verify APK metadata
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging android/build/Needle-Zero-Android-debug.apk | tee /tmp/spotlite-badging.txt
+          grep -F "versionName='0.11.1'" /tmp/spotlite-badging.txt
+          grep -F "name='org.needlezero.companion'" /tmp/spotlite-badging.txt
+          grep -F "launchable-activity:" /tmp/spotlite-badging.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Spotlite-Android-debug
@@ -48,10 +54,10 @@ jobs:
           set -eu
           test -s dist/Needle-Zero-Android-debug.apk
           gh release view v0.11.0 >/dev/null
-          mv dist/Needle-Zero-Android-debug.apk dist/Spotlite-Android-debug.apk
-          if gh release view v0.11.0 --json assets --jq '.assets[].name' | grep -Fxq Spotlite-Android-debug.apk; then
+          mv dist/Needle-Zero-Android-debug.apk dist/Spotlite-Android-v0.11.1-debug.apk
+          if gh release view v0.11.0 --json assets --jq '.assets[].name' | grep -Fxq Spotlite-Android-v0.11.1-debug.apk; then
             echo "APK already published; leaving existing asset untouched."
           else
-            gh release upload v0.11.0 dist/Spotlite-Android-debug.apk
+            gh release upload v0.11.0 dist/Spotlite-Android-v0.11.1-debug.apk
           fi
           gh release view v0.11.0 --json assets --jq '.assets[] | {name, url, size}'
