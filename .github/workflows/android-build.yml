@@ -28,3 +28,30 @@ jobs:
           name: Spotlite-Android-debug
           path: android/build/Needle-Zero-Android-debug.apk
           if-no-files-found: error
+
+  release-preview:
+    needs: android
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Spotlite-Android-debug
+          path: dist
+      - name: Attach Android APK to existing prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          test -s dist/Needle-Zero-Android-debug.apk
+          gh release view v0.11.0 >/dev/null
+          mv dist/Needle-Zero-Android-debug.apk dist/Spotlite-Android-debug.apk
+          if gh release view v0.11.0 --json assets --jq '.assets[].name' | grep -Fxq Spotlite-Android-debug.apk; then
+            echo "APK already published; leaving existing asset untouched."
+          else
+            gh release upload v0.11.0 dist/Spotlite-Android-debug.apk
+          fi
+          gh release view v0.11.0 --json assets --jq '.assets[] | {name, url, size}'
