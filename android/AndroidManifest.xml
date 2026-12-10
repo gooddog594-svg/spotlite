@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.needlezero.companion" android:versionCode="12" android:versionName="0.11.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.needlezero.companion" android:versionCode="13" android:versionName="0.11.2">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
     <queries><package android:name="com.spotify.music" /></queries>
     <application android:label="Spotlite" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
