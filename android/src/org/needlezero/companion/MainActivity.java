@@ -32,7 +32,8 @@ public final class MainActivity extends Activity {
     private LinearLayout body;
     private PluginStore plugins;
     private TextView optionalTip;
-    private Button previous, play, pause, next;
+    private Button previous, play, pause, next, mediaAccessButton, spotifyButton;
+    private TextView setup;
     private String lastTrack = "";
     private long lastPosition = -1;
     private boolean lastPlaying;
@@ -65,8 +66,12 @@ public final class MainActivity extends Activity {
             }
             return insets;
         });
-        heading=text(body,"SPOTLITE / SPOTIFY FREE",19,Color.rgb(30,215,96));
-        status=text(body,"Open Spotify to begin",17,Color.WHITE);
+        heading=text(body,"Spotlite",24,Color.rgb(30,215,96));
+        status=text(body,"Checking connection",17,Color.WHITE);
+        setup=text(body,"",15,Color.LTGRAY);
+        mediaAccessButton=button(body,"Review media access",v->openMediaSettings());
+        spotifyButton=button(body,"Open Spotify",v->openSpotify());
+        button(body,"Refresh connection",v->refresh());
         title=text(body,"No track information",21,Color.WHITE);
         position=text(body,"Position unavailable",15,Color.LTGRAY);
         proof=text(body,"Playback has not been verified.",14,Color.LTGRAY);
@@ -74,21 +79,37 @@ public final class MainActivity extends Activity {
         play=button(body,"Play",v->send(PlaybackState.ACTION_PLAY));
         pause=button(body,"Pause",v->send(PlaybackState.ACTION_PAUSE));
         next=button(body,"Next",v->send(PlaybackState.ACTION_SKIP_TO_NEXT));
-        button(body,"Open Spotify",v->{
-            Intent launch=getPackageManager().getLaunchIntentForPackage(SPOTIFY);
-            if(launch!=null) { try { startActivity(launch); } catch(RuntimeException e) { status.setText("Spotify could not open."); } }
-            else status.setText("Install the official Spotify app first.");
-        });
-        button(body,"Manage media access",v->{
-            try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
-            catch(RuntimeException e) { status.setText("Notification access settings unavailable."); }
-        });
-        text(body,"Optional notification access permits Android to expose active media sessions. Spotlite filters for Spotify and does not read, store or transmit notification contents. You can revoke access in Settings. No network permission is requested. Spotify handles audio, adverts and account restrictions.",14,Color.LTGRAY);
+        text(body,"Privacy: Android notification access is a broad permission that can expose private notifications. Spotlite uses it only to query Spotify media sessions and does not read or transmit notification contents. You can revoke it in Settings. Spotify plays the music and adverts.",13,Color.LTGRAY);
         optionalTip=text(body,"Tip: use Plugins to customise the interface.",14,Color.LTGRAY);
         plugins=new PluginStore(this,this::applyTheme);
         button(body,"Plugins",v->plugins.show());
         applyTheme();
-        disable("Open Spotify and grant media access to enable controls.");
+        disable("Checking connection");
+        setupState("Open Spotify and start a song. Return here to connect.",true);
+    }
+    private void openSpotify(){
+        Intent launch=getPackageManager().getLaunchIntentForPackage(SPOTIFY);
+        if(launch==null){status.setText("Official Spotify app is not installed.");return;}
+        try{startActivity(launch);}catch(RuntimeException e){status.setText("Spotify could not open.");}
+    }
+    private void openMediaSettings(){
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            try{
+                Intent i=new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+                i.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,access.flattenToString());
+                startActivity(i);return;
+            }catch(RuntimeException ignored){}
+        }
+        try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+        catch(RuntimeException e){status.setText("Android notification access settings unavailable.");}
+    }
+    private void setupState(String message, boolean showPermission){
+        setup.setText(message);setup.setVisibility(message.isEmpty()?View.GONE:View.VISIBLE);
+        mediaAccessButton.setVisibility(showPermission?View.VISIBLE:View.GONE);
+    }
+    private void showPlayback(boolean show){
+        for(View v:new View[]{title,position,proof,previous,play,pause,next})
+            v.setVisibility(show?View.VISIBLE:View.GONE);
     }
     private void applyTheme(){
         ThemeCatalog.Theme t=plugins.selected();
@@ -124,6 +145,7 @@ public final class MainActivity extends Activity {
         status.setText(message); title.setText("No track information"); position.setText("Position unavailable");
         proof.setText("Playback has not been verified.");
         previous.setEnabled(false); play.setEnabled(false); pause.setEnabled(false); next.setEnabled(false);
+        showPlayback(false);
         lastTrack=""; lastPosition=-1; lastPlaying=false; lastUpdate=-1; lastController=null;
     }
     private static boolean supports(long flags,long action) { return (flags & action) != 0; }
@@ -144,12 +166,24 @@ public final class MainActivity extends Activity {
     }
     private void refresh() {
         try {
+            if(getPackageManager().getLaunchIntentForPackage(SPOTIFY)==null){
+                disable("Spotify is not installed");
+                setupState("Install the official Spotify app from your usual app store and sign in. Spotlite does not stream independently.",false);return;
+            }
             if(android.os.Build.VERSION.SDK_INT>=27 && manager!=null &&
                 !((android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE)).isNotificationListenerAccessGranted(access)) {
-                disable("Media access is off. Open Manage media access to review permission."); return;
+                disable("Media access is off");
+                setupState("Review the Android permission below if you wish to connect Spotlite. If Android blocks access, leave its security restrictions enabled.",true);return;
             }
-            MediaController c=find(); if(c==null) { disable("No unique Spotify session. Open Spotify, start music, then return here."); return; }
-            PlaybackState p=c.getPlaybackState(); if(p==null) { disable("Spotify has not exposed playback state."); return; }
+            MediaController c=find(); if(c==null) {
+                disable("Waiting for Spotify");
+                setupState("Open Spotify, start a song and return here. If multiple Spotify sessions are active, close the extra sessions.",false);return;
+            }
+            PlaybackState p=c.getPlaybackState(); if(p==null) {
+                disable("Spotify has not exposed playback state");
+                setupState("Start playback inside Spotify, then refresh here.",false);return;
+            }
+            setupState("",false);showPlayback(true);
             MediaMetadata m=c.getMetadata();
             String song=m==null?"":safe(m.getString(MediaMetadata.METADATA_KEY_TITLE));
             String artist=m==null?"":safe(m.getString(MediaMetadata.METADATA_KEY_ARTIST));
@@ -177,8 +211,13 @@ public final class MainActivity extends Activity {
             next.setEnabled(supports(a,PlaybackState.ACTION_SKIP_TO_NEXT));
             play.setEnabled(canPlay(p));
             pause.setEnabled(canPause(p));
-        } catch(SecurityException e) { disable("Media access is not enabled. Use Manage media access if you want to grant it."); }
-          catch(RuntimeException e) { disable("Spotify session unavailable. Retrying..."); }
+        } catch(SecurityException e) {
+            disable("Android has not granted media access");
+            setupState("Review notification access in Android Settings if you wish to connect. Do not override Android security restrictions.",true);
+        } catch(RuntimeException e) {
+            disable("Spotify session unavailable");
+            setupState("Open Spotify and try Refresh connection.",true);
+        }
     }
     private void toggle(MediaController c) {
         c.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
