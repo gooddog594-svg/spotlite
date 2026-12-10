@@ -1,0 +1,49 @@
+name: Spotlite Windows profile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['lite/**', '.github/workflows/lite-build.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node lite/test.cjs
+      - shell: powershell
+        run: |
+          $errors=$null; $tokens=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'lite/Spotlite.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | Out-String | Write-Error; exit 1 }
+          Compress-Archive -Path lite/Spotlite.ps1,lite/spotlite-lite.js,README.md -DestinationPath Spotlite-Lite-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spotlite-Lite-Windows
+          path: Spotlite-Lite-Windows.zip
+          if-no-files-found: error
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Spotlite-Lite-Windows
+      - name: Publish profile preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ github.sha }}
+        run: |
+          if gh release view v0.12.0 >/dev/null 2>&1; then
+            echo "Release already exists; leaving it unchanged."
+          else
+            gh release create v0.12.0 Spotlite-Lite-Windows.zip --target "$TARGET" --prerelease --title "Spotlite v0.12.0 - Original Spotify profile" --notes "Visual-only Spicetify profile for Windows. Uses existing Spotify and Spicetify installations; Marketplace is optional. Automated syntax and injection checks only. Live playback and resource savings are unverified."
+          fi
